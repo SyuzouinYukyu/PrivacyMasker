@@ -1,0 +1,12 @@
+bin/
+obj/
+artifacts/
+upstream/
+data/
+*.user
+*.suo
+.vs/
+*.tmp
+*.log
+*.pdb
+*.dmp

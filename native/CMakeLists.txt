@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.25)
+project(PrivacyMaskerNative LANGUAGES C CXX)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+set(CMAKE_CXX_STANDARD 20)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+foreach(option OPENMP_BUILD ENABLE_NATIVE BUILD_TRAINING_TOOLS BUILD_TESTS INSTALL_CONFIGS ENABLE_CCACHE
+    WEBP_BUILD_ANIM_UTILS WEBP_BUILD_CWEBP WEBP_BUILD_DWEBP WEBP_BUILD_GIF2WEBP WEBP_BUILD_IMG2WEBP
+    WEBP_BUILD_VWEBP WEBP_BUILD_WEBPINFO WEBP_BUILD_LIBWEBPMUX WEBP_BUILD_WEBPMUX WEBP_BUILD_EXTRAS)
+  set(${option} OFF CACHE BOOL "" FORCE)
+endforeach()
+foreach(option GRAPHICS_DISABLED DISABLED_LEGACY_ENGINE DISABLE_TIFF DISABLE_ARCHIVE DISABLE_CURL)
+  set(${option} ON CACHE BOOL "" FORCE)
+endforeach()
+add_subdirectory("${TESSERACT_SOURCE}" tess EXCLUDE_FROM_ALL)
+add_subdirectory("${WEBP_SOURCE}" webp EXCLUDE_FROM_ALL)
+add_library(PrivacyMaskerNative SHARED bridge.cpp)
+target_link_options(PrivacyMaskerNative PRIVATE /Brepro)
+target_compile_definitions(PrivacyMaskerNative PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_include_directories(PrivacyMaskerNative PRIVATE "${LEPTONICA_PREFIX}/include" "${WEBP_SOURCE}/src" "${CMAKE_CURRENT_BINARY_DIR}/tess/include")
+target_link_libraries(PrivacyMaskerNative PRIVATE libtesseract webpdecoder)
+

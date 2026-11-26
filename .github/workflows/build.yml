@@ -1,0 +1,30 @@
+name: Windows build and test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Publish
+        shell: pwsh
+        run: ./build.ps1
+      - name: Self-test the packaged EXE
+        shell: pwsh
+        run: ./test.ps1 -Report artifacts/test.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PrivacyMasker-windows-x64
+          path: |
+            artifacts/PrivacyMasker_v1.0.8.exe
+            artifacts/test.json
+
