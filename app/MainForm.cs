@@ -5,7 +5,7 @@ namespace PrivacyMasker;
 
 internal sealed partial class MainForm : Form
 {
-    private const string ProductTitle = "Privacy Masker 1.0.8";
+    private const string ProductTitle = "Privacy Masker 1.0.9";
     private readonly PreferenceStore settingsStore;
     private readonly Preferences settings;
     private readonly EditHistory history = new();
@@ -16,9 +16,10 @@ internal sealed partial class MainForm : Form
     private readonly TableLayoutPanel baseLayout = new() { ColumnCount = 1, RowCount = 4, Dock = DockStyle.Fill, Margin = Padding.Empty };
     private readonly ToolStrip top = new() { GripStyle = ToolStripGripStyle.Hidden, Dock = DockStyle.Fill, CanOverflow = true };
     private readonly ToolStrip bottom = new() { GripStyle = ToolStripGripStyle.Hidden, Dock = DockStyle.Fill, CanOverflow = true };
-    private readonly StatusStrip status = new() { Dock = DockStyle.Fill, SizingGrip = false };
+    private readonly StatusStrip status = new() { Dock = DockStyle.Fill, SizingGrip = false, ShowItemToolTips = true };
     private readonly ToolStripStatusLabel notice = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
     private readonly ToolStripStatusLabel dimensions = new();
+    private readonly ToolStripStatusLabel fillColor = new();
     private readonly FlowLayoutPanel candidateButtons = new() { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
     private readonly Label candidateHeading = new() { AutoSize = true, Padding = new Padding(8, 9, 4, 5) };
     private readonly Dictionary<string, ToolStripItem> toolbar = [];
@@ -54,7 +55,8 @@ internal sealed partial class MainForm : Form
         catch { settings = new Preferences(); loadFailed = true; }
         ocrMode = settings.Ocr;
         Text = ProductTitle;
-        Font = new Font("Segoe UI", 10);
+        guiFontSize = settings.GuiFontSize;
+        Font = GetGuiFont(guiFontSize);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
         ClientSize = new Size(1180, 730);
@@ -87,7 +89,16 @@ internal sealed partial class MainForm : Form
             ChangeMask(i, mask => mask.WithArea(r));
         };
         canvas.SelectionChanged += UpdateControls;
-        canvas.EditingChanged += UpdateControls;
+        canvas.EditingChanged += () =>
+        {
+            UpdateControls();
+            if (!canvas.HasGesture && pendingGuiFontSize is int points)
+            {
+                pendingGuiFontSize = null;
+                ChangeGuiFontSize(points);
+            }
+        };
+        canvas.ColorPicked += PickFillColor;
         Deactivate += (_, _) => canvas.CancelGesture();
         canvas.ViewChanged += UpdateDimensions;
         candidateList.SelectedIndexChanged += (_, _) =>
@@ -109,13 +120,17 @@ internal sealed partial class MainForm : Form
         };
         Shown += (_, _) =>
         {
+            FitWindowToScreen();
             int right = LogicalToDeviceUnits(285);
-            if (split.Width > right + 150)
+            int leftMin = LogicalToDeviceUnits(250);
+            int rightMin = LogicalToDeviceUnits(220);
+            if (split.Width >= leftMin + rightMin + split.SplitterWidth)
             {
-                split.Panel1MinSize = LogicalToDeviceUnits(250);
-                split.Panel2MinSize = LogicalToDeviceUnits(220);
-                split.SplitterDistance = split.Width - right;
+                split.SplitterDistance = Math.Clamp(split.Width - right, leftMin, split.Width - rightMin - split.SplitterWidth);
+                split.Panel1MinSize = leftMin;
+                split.Panel2MinSize = rightMin;
             }
+            ResizeCandidateColumns();
             if (loadFailed) Warn(L("設定を読み込めませんでした。既定値を使用し、設定ファイルを保護します。",
                 "Settings could not be loaded. Defaults are in use and the settings file is protected."));
             else if (settings.InvalidRules.Count != 0)
@@ -124,6 +139,7 @@ internal sealed partial class MainForm : Form
         };
         FormClosing += (_, e) =>
         {
+            CancelEyedropper();
             if (busy) { cancellation?.Cancel(); e.Cancel = true; return; }
             if (!ConfirmDiscard()) { e.Cancel = true; return; }
             settings.Window = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
@@ -132,6 +148,7 @@ internal sealed partial class MainForm : Form
         FormClosed += (_, _) => { image?.Dispose(); engine.Dispose(); };
         SetTool(Tool.Solid);
         Translate();
+        ApplyGuiFont();
     }
 
     private void BuildUi()
@@ -173,6 +190,8 @@ internal sealed partial class MainForm : Form
         });
         Add(bottom, "select", () => SetTool(Tool.Select));
         Add(bottom, "color", ChooseColor);
+        toolbar["color"].DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
+        Add(bottom, "eyedropper", ToggleEyedropper);
         Add(bottom, "padding", ChoosePadding);
         Add(bottom, "delete", DeleteSelected);
         Add(bottom, "clear", Clear);
@@ -196,6 +215,7 @@ internal sealed partial class MainForm : Form
         candidateList.Columns.Add("", 100);
         candidateList.BorderStyle = BorderStyle.FixedSingle;
         panel.Controls.Add(candidateHeading, 0, 0);
+        panel.SizeChanged += (_, _) => candidateHeading.MaximumSize = new Size(Math.Max(1, panel.ClientSize.Width - candidateHeading.Margin.Horizontal), 0);
         panel.Controls.Add(candidateList, 0, 1);
         panel.Controls.Add(candidateButtons, 0, 2);
         candidateButtons.Padding = new Padding(4);
@@ -205,7 +225,7 @@ internal sealed partial class MainForm : Form
         Side("confirmExtent", ConfirmSelectedExtent);
         split.Panel1.Controls.Add(canvas);
         split.Panel2.Controls.Add(panel);
-        status.Items.AddRange([notice, dimensions]);
+        status.Items.AddRange([notice, dimensions, fillColor]);
         status.BackColor = paper;
         status.ForeColor = ink;
         baseLayout.Controls.Add(top, 0, 0);
@@ -241,6 +261,7 @@ internal sealed partial class MainForm : Form
             ("copy","画像をコピー","Copy image"), ("settings","設定・ルール","Settings & rules"),
             ("templates","テンプレート","Templates"), ("help","ヘルプ","Help"), ("applyTemplate","配置を適用","Apply placement"), ("cancelTemplate","配置を中止","Cancel placement"), ("solid","塗りつぶし","Solid mask"),
             ("mosaic","モザイク","Mosaic"), ("select","選択・編集","Select & edit"), ("color","色","Color"),
+            ("eyedropper","スポイト","Eyedropper"),
             ("padding","余白","Padding"), ("delete","削除","Delete"), ("clear","全解除","Clear all"),
             ("undo","元に戻す","Undo"), ("redo","やり直す","Redo"), ("zoomIn","＋","+"), ("zoomOut","−","−"),
             ("pan","移動","Pan"), ("fit","フィット","Fit"), ("actual","100%","100%"), ("preview","結果プレビュー","Result preview")
@@ -290,6 +311,7 @@ internal sealed partial class MainForm : Form
             candidateList.EndUpdate();
             rebuilding = false;
         }
+        ResizeCandidateColumns();
         UpdateControls();
     }
 
@@ -318,6 +340,7 @@ internal sealed partial class MainForm : Form
         bool on = image is not null && !busy;
         bool placing = templateOverlay is not null;
         bool edit = on && !preview && !placing && !canvas.IsEditing;
+        if (!edit) CancelEyedropper();
         toolbar["applyTemplate"].Visible = toolbar["cancelTemplate"].Visible = placing;
         foreach (var key in new[] { "detect", "fit", "actual", "preview", "zoomIn", "zoomOut", "pan" })
             toolbar[key].Enabled = on;
@@ -326,6 +349,7 @@ internal sealed partial class MainForm : Form
             foreach (var key in new[] { "detect", "fit", "actual", "preview", "zoomIn", "zoomOut", "pan" })
                 toolbar[key].Enabled = false;
         foreach (var key in new[] { "range", "solid", "mosaic", "select" }) toolbar[key].Enabled = edit;
+        toolbar["eyedropper"].Enabled = edit && !canvas.HasGesture;
         foreach (var key in new[] { "open", "paste", "color", "padding", "settings", "templates" }) toolbar[key].Enabled = !busy && !canvas.IsEditing;
         toolbar["cancel"].Enabled = cancellation is not null;
         if (placing)
@@ -336,8 +360,7 @@ internal sealed partial class MainForm : Form
         toolbar["undo"].Enabled = edit && history.CanUndo;
         toolbar["redo"].Enabled = edit && history.CanRedo;
         ((ToolStripButton)toolbar["preview"]).Checked = preview;
-        toolbar["color"].ForeColor = ink;
-        toolbar["color"].ToolTipText = Color.FromArgb(settings.Argb).ToString();
+        UpdateFillColor();
         toolbar["padding"].ToolTipText = $"{settings.Padding} px";
         var checkedItems = State.Reviewed.Select(r => r.Index).ToHashSet();
         var confirmedExtents = State.Reviewed.Where(r => r.ExtentConfirmed && ExtentCovered(r.Index, State.Masks, r.ConfirmedPadding))
@@ -367,6 +390,7 @@ internal sealed partial class MainForm : Form
 
     private void SetTool(Tool tool)
     {
+        CancelEyedropper();
         canvas.Mode = tool;
         foreach (var (name, value) in new[] { ("solid", Tool.Solid), ("mosaic", Tool.Mosaic), ("select", Tool.Select),
             ("range", Tool.OcrRange), ("pan", Tool.Pan) })
@@ -380,7 +404,11 @@ internal sealed partial class MainForm : Form
             "Drag over the image to choose an OCR region."));
     }
 
-    private void SetStatus(string message) => notice.Text = message;
+    private void SetStatus(string message)
+    {
+        statusMessage = message;
+        UpdateNotice();
+    }
     private void Warn(string message) => MessageBox.Show(this, message, "Privacy Masker", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     private bool Confirm(string message) => MessageBox.Show(this, message, "Privacy Masker",
         MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
@@ -397,8 +425,10 @@ internal sealed partial class MainForm : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (HandleGuiFontShortcut(msg, keyData)) return true;
         if (keyData == Keys.Escape)
         {
+            if (canvas.PickingColor) { CancelEyedropper(); return true; }
             cancellation?.Cancel();
             if (templateOverlay is not null) FinishTemplate(false);
             canvas.ClearSelection();

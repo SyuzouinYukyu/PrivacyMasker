@@ -1,5 +1,5 @@
 param(
-    [string]$Executable = (Join-Path $PSScriptRoot 'artifacts\PrivacyMasker_v1.0.8.exe'),
+    [string]$Executable = (Join-Path $PSScriptRoot 'artifacts\PrivacyMasker_v1.0.9.exe'),
     [string]$Report = (Join-Path $PSScriptRoot ('artifacts\test-{0:yyyyMMdd-HHmmssfff}.json' -f (Get-Date)))
 )
 $ErrorActionPreference = 'Stop'

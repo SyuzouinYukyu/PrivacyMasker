@@ -10,7 +10,7 @@ if (Test-Path -LiteralPath $WorkDirectory) { throw 'Use a new directory for this
 $inputDir = Join-Path $WorkDirectory 'input'
 $outputDir = Join-Path $WorkDirectory 'results'
 New-Item -ItemType Directory -Path $inputDir, $outputDir | Out-Null
-Copy-Item -LiteralPath $Executable -Destination (Join-Path $inputDir 'PrivacyMasker_v1.0.8.exe')
+Copy-Item -LiteralPath $Executable -Destination (Join-Path $inputDir 'PrivacyMasker_v1.0.9.exe')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'guest-probe.cmd') -Destination (Join-Path $inputDir 'Run.cmd')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'guest-probe.ps1') -Destination $inputDir
 $xmlInput = [Security.SecurityElement]::Escape($inputDir)

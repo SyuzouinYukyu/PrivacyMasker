@@ -2,8 +2,8 @@ $ErrorActionPreference = 'Stop'
 if ($env:USERNAME -ne 'WDAGUtilityAccount') { throw 'Expected a Windows Sandbox guest.' }
 $dir = Join-Path $env:TEMP ('PrivacyMasker-test-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $dir | Out-Null
-$exe = Join-Path $dir 'PrivacyMasker_v1.0.8.exe'
-Copy-Item -LiteralPath 'C:\PMInput\PrivacyMasker_v1.0.8.exe' -Destination $exe
+$exe = Join-Path $dir 'PrivacyMasker_v1.0.9.exe'
+Copy-Item -LiteralPath 'C:\PMInput\PrivacyMasker_v1.0.9.exe' -Destination $exe
 $report = Join-Path $dir 'self-test.json'
 $env:PRIVACYMASKER_TEST_SANDBOX = '1'
 $process = Start-Process -FilePath $exe -ArgumentList @('--self-test', ('"{0}"' -f $report)) -WindowStyle Hidden -Wait -PassThru

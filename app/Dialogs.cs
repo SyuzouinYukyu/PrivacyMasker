@@ -7,11 +7,13 @@ internal sealed class DialogFrame : Form
         Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
         AutoScroll = true, Padding = new Padding(12)
     };
-    private readonly int logicalWidth;
+    private readonly Dictionary<Control, int> contentWidths = [];
+    private readonly Func<Message, Keys, bool> fontShortcut;
+    private bool fitting;
 
-    public DialogFrame(string title, Font font, int width)
+    public DialogFrame(string title, Font font, int width, Func<Message, Keys, bool> fontShortcut)
     {
-        logicalWidth = width;
+        this.fontShortcut = fontShortcut;
         Text = title;
         Font = font;
         FormBorderStyle = FormBorderStyle.Sizable;
@@ -25,23 +27,38 @@ internal sealed class DialogFrame : Form
         Controls.Add(content);
         Shown += (_, _) =>
         {
-            int wanted = content.Controls.Cast<Control>().Sum(x => x.Height + x.Margin.Vertical) + 30;
-            int max = Screen.FromControl(this).WorkingArea.Height - LogicalToDeviceUnits(85);
-            ClientSize = new Size(ClientSize.Width, Math.Min(wanted, max));
+            var area = Screen.FromControl(this).WorkingArea;
+            MinimumSize = new Size(Math.Min(area.Width, LogicalToDeviceUnits(310)), Math.Min(area.Height, LogicalToDeviceUnits(230)));
+            int widthLimit = area.Width - LogicalToDeviceUnits(30);
+            ClientSize = new Size(Math.Max(1, Math.Min(ClientSize.Width, widthLimit)), ClientSize.Height);
+            Reflow(resizeHeight: true);
+            if (Owner is { } owner)
+            {
+                Left = Math.Clamp(owner.Left + (owner.Width - Width) / 2, area.Left, Math.Max(area.Left, area.Right - Width));
+                Top = Math.Clamp(owner.Top + (owner.Height - Height) / 2, area.Top, Math.Max(area.Top, area.Bottom - Height));
+            }
+        };
+        ClientSizeChanged += (_, _) => Reflow(resizeHeight: false);
+        FontChanged += (_, _) =>
+        {
+            if (IsHandleCreated && Visible) BeginInvoke(() => Reflow(resizeHeight: true));
         };
     }
 
     public void Add(Control control)
     {
         if (control.Margin == Padding.Empty) control.Margin = new Padding(3);
+        contentWidths.Add(control, control.Width);
         content.Controls.Add(control);
     }
 
-    public void AddLabel(string text) => Add(new Label { Text = text, AutoSize = true, MaximumSize = new Size(logicalWidth - 48, 0), Margin = new Padding(3, 5, 3, 7) });
+    public void AddLabel(string text) => Add(new Label { Text = text, AutoSize = true, Margin = new Padding(3, 5, 3, 7) });
 
     public void AddButtons(string okay, string? cancel = null)
     {
         var row = Row();
+        row.Dock = DockStyle.Bottom;
+        row.Padding = new Padding(12, 6, 12, 8);
         var confirm = new Button { Text = okay, AutoSize = true, DialogResult = DialogResult.OK };
         row.Controls.Add(confirm);
         AcceptButton = confirm;
@@ -51,10 +68,71 @@ internal sealed class DialogFrame : Form
             row.Controls.Add(reject);
             CancelButton = reject;
         }
-        Add(row);
+        Controls.Add(row);
     }
 
-    public static FlowLayoutPanel Row() => new() { AutoSize = true, WrapContents = false };
+    public static FlowLayoutPanel Row() => new() { AutoSize = true, WrapContents = true };
+
+    private void Reflow(bool resizeHeight)
+    {
+        if (!Visible || fitting) return;
+        fitting = true;
+        try
+        {
+            int width = content.ClientSize.Width - content.Padding.Horizontal - LogicalToDeviceUnits(20);
+            content.SuspendLayout();
+            try
+            {
+                foreach (var (control, logicalWidth) in contentWidths)
+                {
+                    int available = Math.Max(1, width - control.Margin.Horizontal);
+                    if (control.AutoSize && control is Label or FlowLayoutPanel)
+                        control.MaximumSize = new Size(available, 0);
+                    else
+                        control.Width = Math.Min(available, LogicalToDeviceUnits(logicalWidth));
+
+                    if (control is ComboBox { DropDownStyle: ComboBoxStyle.DropDownList } combo)
+                    {
+                        int textWidth = MeasureItems(combo.Items, combo.Font) + LogicalToDeviceUnits(40);
+                        combo.Width = Math.Min(available, Math.Max(combo.Width, textWidth));
+                        combo.DropDownWidth = Math.Min(Screen.FromControl(this).WorkingArea.Width, Math.Max(combo.Width, textWidth));
+                    }
+                    if (control is CheckedListBox { MultiColumn: true } categories)
+                        categories.ColumnWidth = MeasureItems(categories.Items, categories.Font) + LogicalToDeviceUnits(32);
+                    if (control is DataGridView grid)
+                        foreach (DataGridViewColumn column in grid.Columns)
+                        {
+                            int header = TextRenderer.MeasureText(column.HeaderText, grid.Font).Width;
+                            int sample = TextRenderer.MeasureText(column.Index switch
+                            {
+                                5 => "塗りつぶし Solid", 6 => "#FFFFFF", _ => "99999"
+                            }, grid.Font).Width;
+                            column.MinimumWidth = Math.Max(header, sample) + LogicalToDeviceUnits(8);
+                        }
+                }
+            }
+            finally { content.ResumeLayout(true); }
+            if (!resizeHeight) return;
+            int footer = Controls.Cast<Control>().Where(c => c.Dock == DockStyle.Bottom).Sum(c => c.Height);
+            int wanted = content.Controls.Cast<Control>().Sum(c => c.Height + c.Margin.Vertical) + content.Padding.Vertical + footer;
+            var area = Screen.FromControl(this).WorkingArea;
+            ClientSize = new Size(ClientSize.Width, Math.Max(1, Math.Min(wanted, area.Height - LogicalToDeviceUnits(60))));
+            if (Bottom > area.Bottom) Top = Math.Max(area.Top, area.Bottom - Height);
+        }
+        finally { fitting = false; }
+    }
+
+    private static int MeasureItems(System.Collections.IEnumerable items, Font font) =>
+        items.Cast<object>().Select(item => TextRenderer.MeasureText(item.ToString(), font).Width).DefaultIfEmpty(0).Max();
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData) =>
+        fontShortcut(msg, keyData) || base.ProcessCmdKey(ref msg, keyData);
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e);
+        if (IsHandleCreated) BeginInvoke(() => Reflow(resizeHeight: true));
+    }
 }
 
 internal sealed partial class MainForm
@@ -83,10 +161,18 @@ internal sealed partial class MainForm
 
     private void ShowPreferences()
     {
-        using var form = new DialogFrame(L("設定・カスタムルール", "Settings & custom rules"), Font, 640);
+        CancelEyedropper();
+        using var form = CreateDialog(L("設定・カスタムルール", "Settings & custom rules"), 640);
         form.AddLabel(L("表示言語", "Display language"));
         var language = Choices(settings.Language, new("ja", "日本語"), new("en", "English"));
         form.Add(language);
+        form.AddLabel(L("GUI文字サイズ（Ctrl＋＋／Ctrl＋－／Ctrl＋0）", "GUI text size (Ctrl++, Ctrl+−, Ctrl+0)"));
+        var sizes = Choices(guiFontSize, Enumerable.Range(GuiFont.DefaultSize, GuiFont.MaximumSize - GuiFont.DefaultSize + 1)
+            .Select(points => new Choice<int>(points, $"{points} pt")).ToArray());
+        sizes.Width = 120;
+        sizes.SelectedIndexChanged += (_, _) => ChangeGuiFontSize(Value<int>(sizes));
+        form.Add(sizes);
+        void SyncSize() => sizes.SelectedIndex = guiFontSize - GuiFont.DefaultSize;
         form.AddLabel(L("OCRの前処理", "OCR preprocessing"));
         var mode = Choices(ocrMode,
             new(OcrMode.Auto, L("自動", "Automatic")),
@@ -135,7 +221,18 @@ internal sealed partial class MainForm
         form.Add(buttons);
         Refresh();
         form.AddButtons(L("適用", "Apply"), L("キャンセル", "Cancel"));
-        if (form.ShowDialog(this) != DialogResult.OK) return;
+        bool apply = false;
+        editingGuiFontInPreferences = true;
+        GuiFontSizeChanged += SyncSize;
+        try { apply = form.ShowDialog(this) == DialogResult.OK; }
+        finally
+        {
+            GuiFontSizeChanged -= SyncSize;
+            editingGuiFontInPreferences = false;
+            if (apply) settings.GuiFontSize = guiFontSize;
+            else ChangeGuiFontSize(settings.GuiFontSize);
+        }
+        if (!apply) return;
         settings.Language = Value<string>(language);
         var disabled = types.Items.Cast<Choice<Category>>().Select((type, index) => (type, index))
             .Where(x => !types.GetItemChecked(x.index)).Select(x => x.type.Value).ToHashSet();
@@ -146,7 +243,7 @@ internal sealed partial class MainForm
 
     private Rule? EditRule(Form owner, Rule? existing)
     {
-        using var form = new DialogFrame(L("ルールを編集", "Edit rule"), Font, 535);
+        using var form = CreateDialog(L("ルールを編集", "Edit rule"), 535);
         var name = new TextBox { Text = existing?.Name ?? "", Width = 440, MaxLength = 120 };
         var pattern = new TextBox { Text = existing?.Pattern ?? "", Width = 440, MaxLength = 500 };
         var behavior = Choices(existing?.Action ?? RuleAction.Match,
@@ -199,7 +296,8 @@ internal sealed partial class MainForm
 
     private void ShowTemplates()
     {
-        using var form = new DialogFrame(L("テンプレート", "Templates"), Font, 640);
+        CancelEyedropper();
+        using var form = CreateDialog(L("テンプレート", "Templates"), 640);
         form.AddLabel(L("加工中の矩形をテンプレートに保存できます。適用前に、現在の画像で全矩形の位置を確認してください。",
             "Save the current masks as a template. Check every rectangle on the current image before applying."));
         var list = new ListBox { Width = 535, Height = 140 };
@@ -263,7 +361,7 @@ internal sealed partial class MainForm
 
     private Template? EditTemplate(Form owner, Template old)
     {
-        using var form = new DialogFrame(L("テンプレートを編集", "Edit template"), Font, 675);
+        using var form = CreateDialog(L("テンプレートを編集", "Edit template"), 675);
         form.AddLabel(L($"名前    基準サイズ {old.Reference.Width} × {old.Reference.Height}",
             $"Name    Reference size {old.Reference.Width} × {old.Reference.Height}"));
         var name = new TextBox { Text = old.Name, MaxLength = 120, Width = 520 };
@@ -273,6 +371,8 @@ internal sealed partial class MainForm
         {
             Width = 610, Height = 235, AllowUserToAddRows = false, AllowUserToDeleteRows = false,
             RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+            AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.DisplayedCells,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = true
         };
         foreach (string label in new[] { "X", "Y", L("幅", "Width"), L("高さ", "Height"), L("余白", "Padding"), L("加工", "Method"), L("色", "Color") })

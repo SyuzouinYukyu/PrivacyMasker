@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.9
+
+- Added Eyedropper sampling from the normalized source image with opaque fill color for future masks.
+- Added 9–14 pt GUI text size, with keyboard shortcuts and schema-1 settings support.
+- 正規化済みの原画像から画素色を取得し、新規マスクに不透明色として使うスポイトを追加しました。
+- GUI文字サイズを9～14 ptで変更するショートカットと、スキーマ1に対応する設定項目を追加しました。
+
 ## 1.0.8
 
 - Normalize native diagnostic source paths at compile time and link the native DLL reproducibly.

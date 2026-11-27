@@ -1,6 +1,8 @@
 name: Windows build and test
 
 on:
+  push:
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -25,6 +27,6 @@ jobs:
         with:
           name: PrivacyMasker-windows-x64
           path: |
-            artifacts/PrivacyMasker_v1.0.8.exe
+            artifacts/PrivacyMasker_v1.0.9.exe
             artifacts/test.json
 

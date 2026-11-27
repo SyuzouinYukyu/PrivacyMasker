@@ -6,12 +6,12 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>PrivacyMasker.ico</ApplicationIcon>
-    <AssemblyName>PrivacyMasker_v1.0.8</AssemblyName>
+    <AssemblyName>PrivacyMasker_v1.0.9</AssemblyName>
     <RootNamespace>PrivacyMasker</RootNamespace>
-    <Version>1.0.8</Version>
-    <AssemblyVersion>1.0.8.0</AssemblyVersion>
-    <FileVersion>1.0.8.0</FileVersion>
-    <InformationalVersion>1.0.8</InformationalVersion>
+    <Version>1.0.9</Version>
+    <AssemblyVersion>1.0.9.0</AssemblyVersion>
+    <FileVersion>1.0.9.0</FileVersion>
+    <InformationalVersion>1.0.9</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Privacy Masker</Product>
     <Description>Offline screenshot redaction for Windows</Description>
@@ -26,6 +26,7 @@
   <ItemGroup>
     <Compile Include="../tests/SelfTest.cs;../tests/ClipboardTest.cs;../tests/Regression101.cs;../tests/Regression102.cs;../tests/Regression103.cs;../tests/Regression104.cs;../tests/Regression105.cs;../tests/Regression106.cs;../tests/Regression107.cs" Link="Tests/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../tests/fixtures/*" LogicalName="tests.%(Filename)%(Extension)" />
+    <Compile Include="../tests/Regression109.cs" Link="Tests/Regression109.cs" />
     <EmbeddedResource Include="PrivacyMasker.ico" LogicalName="PrivacyMasker.ico" />
     <EmbeddedResource Include="../ocr/*.dll;../ocr/*.traineddata" LogicalName="ocr.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../licenses/*" LogicalName="licenses.%(Filename)%(Extension)" />

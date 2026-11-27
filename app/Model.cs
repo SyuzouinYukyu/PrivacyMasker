@@ -105,6 +105,8 @@ internal sealed class Preferences
     public string Language { get; set; } = "ja";
     public Rectangle Window { get; set; }
     public int Argb { get; set; } = Color.Black.ToArgb();
+    [System.Text.Json.Serialization.JsonConverter(typeof(GuiFontSizeConverter))]
+    public int GuiFontSize { get; set; } = GuiFont.DefaultSize;
     public int Padding { get; set; } = 4;
     public OcrMode Ocr { get; set; }
     public HashSet<Category> Disabled { get; set; } = [];
@@ -130,6 +132,19 @@ internal sealed class Preferences
             throw new InvalidDataException();
         InvalidRules = Rules.Where(rule => !Detection.TryCompile(rule, out _)).ToArray();
     }
+}
+
+internal sealed class GuiFontSizeConverter : JsonConverter<int>
+{
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out int points) &&
+            points is >= GuiFont.DefaultSize and <= GuiFont.MaximumSize) return points;
+        reader.Skip();
+        return GuiFont.DefaultSize;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
 }
 
 internal sealed class PreferenceStore(string directory)
@@ -265,7 +280,26 @@ internal sealed class Viewport
         Scale = newScale;
     }
 
-    public PointF ImagePoint(Point point) => new((float)((point.X - Origin.X) / Scale), (float)((point.Y - Origin.Y) / Scale));
+    private (double X, double Y) Inverse(Point point) =>
+        ((point.X - Origin.X) / Scale, (point.Y - Origin.Y) / Scale);
+
+    public PointF ImagePoint(Point point)
+    {
+        var (x, y) = Inverse(point);
+        return new PointF((float)x, (float)y);
+    }
+
+    public bool TryImagePixel(Point point, out Point pixel)
+    {
+        var (x, y) = Inverse(point);
+        if (x >= 0 && y >= 0 && x < Image.Width && y < Image.Height)
+        {
+            pixel = new Point((int)x, (int)y);
+            return true;
+        }
+        pixel = default;
+        return false;
+    }
     public RectangleF ScreenRect(Rectangle rect) => new((float)(Origin.X + rect.X * Scale),
         (float)(Origin.Y + rect.Y * Scale), (float)(rect.Width * Scale), (float)(rect.Height * Scale));
     public Rectangle ImageRect(Point a, Point b)

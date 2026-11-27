@@ -280,8 +280,8 @@ internal static partial class SelfTest
         test("Additional / release metadata", () =>
         {
             var version = FileVersionInfo.GetVersionInfo(Environment.ProcessPath!);
-            Check(version.ProductName == "Privacy Masker" && version.ProductVersion == "1.0.8" && version.FileVersion == "1.0.8.0");
-            Check(typeof(MainForm).Assembly.GetName().Version == new Version(1, 0, 8, 0));
+            Check(version.ProductName == "Privacy Masker" && version.ProductVersion == "1.0.9" && version.FileVersion == "1.0.9.0");
+            Check(typeof(MainForm).Assembly.GetName().Version == new Version(1, 0, 9, 0));
         });
     }
 

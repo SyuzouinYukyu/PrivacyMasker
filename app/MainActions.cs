@@ -7,6 +7,7 @@ internal sealed partial class MainForm
 {
     private async Task OpenDialog()
     {
+        CancelEyedropper();
         using var dialog = new OpenFileDialog
         {
             Title = L("画像を開く", "Open image"),
@@ -294,16 +295,23 @@ internal sealed partial class MainForm
 
     private void ChooseColor()
     {
+        CancelEyedropper();
         using var dialog = new ColorDialog { Color = Color.FromArgb(settings.Argb), FullOpen = true };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        settings.Argb = dialog.Color.ToArgb();
+        ApplyChosenColor(dialog.Color);
+    }
+
+    private void ApplyChosenColor(Color color)
+    {
+        settings.Argb = Color.FromArgb(255, color).ToArgb();
         EditSelectedMask(m => m with { Argb = settings.Argb });
         SaveSettings();
     }
 
     private void ChoosePadding()
     {
-        using var form = new DialogFrame(L("マスクの余白", "Mask padding"), Font, 360);
+        CancelEyedropper();
+        using var form = CreateDialog(L("マスクの余白", "Mask padding"), 360);
         var amount = new NumericUpDown
         {
             Minimum = 0, Maximum = 64, Value = canvas.Selected >= 0 ? State.Masks[canvas.Selected].Padding : settings.Padding,
@@ -448,7 +456,8 @@ internal sealed partial class MainForm
 
     private void ShowHelp()
     {
-        using var dialog = new DialogFrame(L("Privacy Masker の使い方", "Using Privacy Masker"), Font, 670);
+        CancelEyedropper();
+        using var dialog = CreateDialog(L("Privacy Masker の使い方", "Using Privacy Masker"), 670);
         dialog.AddLabel(L(
             "1. 画像を開くか、ドロップ、Ctrl+Vで貼り付けます。\n" +
             "2. 自動検出または範囲OCRを実行します。候補を選ぶと画像上で強調されます。\n" +
@@ -462,6 +471,10 @@ internal sealed partial class MainForm
             "Ctrl+O 開く  Ctrl+V 貼り付け  Ctrl+C コピー  Ctrl+S 保存\nCtrl+Z 元に戻す  Ctrl+Y やり直す  Delete 削除  Esc 中止・選択解除",
             "Wheel zooms. Middle/right button or Ctrl+drag pans.\n" +
             "Ctrl+O Open  Ctrl+V Paste  Ctrl+C Copy  Ctrl+S Save\nCtrl+Z Undo  Ctrl+Y Redo  Delete Remove  Esc Cancel/deselect"));
+        dialog.AddLabel(L("色の右隣のスポイトを選び、原画像をクリックすると、次の塗りつぶしに使う色を取得します。RGB と HEX はステータスバーに表示されます。Esc で中止できます。\n" +
+            "Ctrl＋＋／Ctrl＋－で GUI 文字を 9～14 pt に調整し、Ctrl＋0 で 9 pt に戻せます。テンキーでも操作でき、画像倍率はそのままです。",
+            "Select Eyedropper next to Color, then click the source image to sample the fill color for future masks. The status bar shows RGB and HEX. Esc cancels sampling.\n" +
+            "Use Ctrl++, Ctrl+− and Ctrl+0 to change or reset GUI text size (9–14 pt). The numeric keypad works too. Image zoom is independent."));
         dialog.AddLabel(L("OCRには見落としがあります。モザイクは補助加工です。機密情報には完全不透明な塗りつぶしを使用してください。\n" +
             "元画像はWindowsのクリップボード履歴やクラウド同期に残ることがあります。機密画像を扱う場合は、Windows側の設定も確認してください。",
             "OCR can miss text. Mosaic is an enhancement. Use fully opaque masks for sensitive content.\n" +
@@ -476,12 +489,12 @@ internal sealed partial class MainForm
     private void ShowLicenses(Form owner)
     {
         var assembly = typeof(MainForm).Assembly;
-        using var form = new DialogFrame(L("ライセンス情報", "License information"), Font, 780);
+        using var form = CreateDialog(L("ライセンス情報", "License information"), 780);
         var files = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 550 };
         files.Items.AddRange(assembly.GetManifestResourceNames().Where(n => n.StartsWith("licenses.", StringComparison.Ordinal))
             .Select(n => n["licenses.".Length..]).Order().Cast<object>().ToArray());
         var body = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false,
-            Width = 730, Height = 410, Font = new Font("Consolas", 9) };
+            Width = 730, Height = 410 };
         files.SelectedIndexChanged += (_, _) =>
         {
             using var reader = new StreamReader(assembly.GetManifestResourceStream("licenses." + files.SelectedItem)!);

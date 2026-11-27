@@ -264,7 +264,7 @@ internal static partial class SelfTest
             {
                 using var window = new MainForm(Path.Combine(folder, "gui-settings"));
                 window.CreateControl();
-                Check(window.Handle != IntPtr.Zero && window.Text == "Privacy Masker 1.0.8");
+                Check(window.Handle != IntPtr.Zero && window.Text == "Privacy Masker 1.0.9");
             });
             Test("Input / WebP decode, transparency and animation rejection", () =>
             {
@@ -305,6 +305,7 @@ internal static partial class SelfTest
             Regression105(Test, folder);
             Regression106(Test);
             Regression107(Test);
+            Regression109(Test, folder, output);
             var record = new
             {
                 Platform = RuntimeInformation.OSDescription,

@@ -22,6 +22,7 @@ internal sealed class Canvas : Control
     private int selected = -1;
     private int handles;
     private bool active, pan, committing;
+    private bool pickingColor;
     private Tool gesture;
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal Tool Mode { get; set; }
@@ -29,6 +30,17 @@ internal sealed class Canvas : Control
     internal bool Editable { get; set; }
     public int Selected => selected;
     public bool IsEditing => committing || active && !pan;
+    public bool HasGesture => committing || active;
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal bool PickingColor
+    {
+        get => pickingColor;
+        set
+        {
+            pickingColor = value;
+            if (!active) Cursor = value ? Cursors.Cross : Cursors.Default;
+        }
+    }
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal string EmptyText { get; set; } = "";
     public event Action<Rectangle, Tool>? Drawn;
@@ -36,6 +48,7 @@ internal sealed class Canvas : Control
     public event Action? SelectionChanged;
     public event Action? ViewChanged;
     public event Action? EditingChanged;
+    public event Action<Color>? ColorPicked;
     public double ZoomValue => view.Scale;
 
     public Canvas()
@@ -194,6 +207,15 @@ internal sealed class Canvas : Control
         start = last = e.Location;
         gesture = Mode;
         pan = e.Button != MouseButtons.Left || Mode == Tool.Pan || ModifierKeys.HasFlag(Keys.Control);
+        if (PickingColor && e.Button == MouseButtons.Left && !ModifierKeys.HasFlag(Keys.Control))
+        {
+            if (Editable && !preview && ClientRectangle.Contains(e.Location) && view.TryImagePixel(e.Location, out var pixel))
+            {
+                var color = image.GetPixel(pixel.X, pixel.Y);
+                ColorPicked?.Invoke(Color.FromArgb(255, color));
+            }
+            return;
+        }
         if (!pan && (!Editable || preview)) return;
         if (!pan && gesture == Tool.Select)
         {
@@ -216,7 +238,7 @@ internal sealed class Canvas : Control
         active = true;
         Capture = true;
         Cursor = pan ? Cursors.SizeAll : Cursors.Cross;
-        if (IsEditing) EditingChanged?.Invoke();
+        EditingChanged?.Invoke();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -290,12 +312,12 @@ internal sealed class Canvas : Control
 
     public void CancelGesture()
     {
-        bool wasEditing = IsEditing;
+        bool wasActive = active;
         active = false;
         Capture = false;
-        Cursor = Cursors.Default;
+        Cursor = PickingColor ? Cursors.Cross : Cursors.Default;
         Invalidate();
-        if (wasEditing && !IsEditing) EditingChanged?.Invoke();
+        if (wasActive && !committing) EditingChanged?.Invoke();
     }
 
     private void SelectMask(int index)

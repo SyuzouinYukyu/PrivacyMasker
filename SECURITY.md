@@ -2,7 +2,7 @@
 
 ## Supported version and verified use
 
-The supported release is Privacy Masker 1.0.8. The native build maps build-root prefixes out of MSVC diagnostic file names and retains relative sources and line numbers. Two clean builds at different paths produced matching DLL and EXE digests. The targeted scan found no local developer identifiers or paths in the rebuilt DLL, EXE or decompressed bundle entries. Version 1.0.7's final independent audit verified PM106-02 and established the operating limits below. See the [v1.0.8 verification summary](validation/v1.0.8/README.md).
+The scope of verification is recorded in the [v1.0.9 verification summary](validation/v1.0.9/README.md). The operating limits from v1.0.8 continue to apply.
 
 - Inspect the entire original image even after OCR. Apply fully opaque solid masks to all sensitive areas. Mosaic alone cannot guarantee protection.
 - When a review warning appears or a candidate's extent is uncertain, inspect the entire image and complete the masking before exporting. Each export requires its own review.
@@ -63,3 +63,15 @@ Avoid pointing DOTNET_BUNDLE_EXTRACT_BASE_DIR at a directory writable by other
 users. The OCR DLL is verified after extraction and loaded from its absolute
 path with System32-only dependency fallback. Keep the EXE in a trusted
 directory and run it as a standard user.
+
+## セキュリティとデータの取り扱い
+
+画像・OCR結果は端末内で処理します。スポイトは読込済み画像の1画素を取得します。設定に保存するのは塗りつぶし色と文字サイズで、画像や取得位置は保存しません。Windows のクリップボード履歴、同期、ページングなどは OS の設定に従います。
+
+- 原画像全体を目視し、機密箇所に完全不透明な塗りつぶしを使います。OCR が0件の場合も確認してください。
+- 警告や未確定範囲がある場合は、全体を確認してから加工・出力します。
+- 同期対象外の TxF 対応ローカル NTFS に新規名で保存し、保存した PNG 全体を開いて確認します。
+- 機密画像の上書きと実 OS クリップボードでの機密利用は認定保留です。クリーン Windows と組織の実行制御環境での動作は未検証です。
+- 脆弱性はリポジトリの **Security** タブから非公開で報告してください。実画像や秘密情報の代わりに合成データを使用してください。
+
+[v1.0.9 検証範囲](validation/v1.0.9/README.md)

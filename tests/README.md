@@ -9,7 +9,7 @@ that already has the native bridge loaded.
 For a clean environment, run on a host with Windows Sandbox already enabled:
 
 ```powershell
-.\tests\windows-sandbox.ps1 -Executable .\artifacts\PrivacyMasker_v1.0.8.exe -WorkDirectory .\artifacts\sandbox-run
+.\tests\windows-sandbox.ps1 -Executable .\artifacts\PrivacyMasker_v1.0.9.exe -WorkDirectory .\artifacts\sandbox-run
 ```
 
 The runner disables guest networking and clipboard redirection and uses only

@@ -16,7 +16,7 @@ try {
     if ($files.Count -ne 0) { throw 'The OCR checksum manifest must list all three resources.' }
     dotnet publish 'app\PrivacyMasker.csproj' -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o $OutputDirectory
     if ($LASTEXITCODE -ne 0) { throw 'Release publish failed.' }
-    Get-FileHash -LiteralPath (Join-Path $OutputDirectory 'PrivacyMasker_v1.0.8.exe')
+    Get-FileHash -LiteralPath (Join-Path $OutputDirectory 'PrivacyMasker_v1.0.9.exe')
 } finally {
     Pop-Location
 }
